@@ -30,3 +30,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const result = document.getElementById("result") || document.querySelector(".error");
   if (result) result.scrollIntoView({block: "start"});
 });
+
+document.querySelectorAll("form[data-remove]").forEach(form => {
+  form.addEventListener("submit", event => {
+    if (!window.confirm("Remove " + form.dataset.remove + " and all saved work using this PDF? This cannot be undone.")) {
+      event.preventDefault();
+    }
+  });
+});
+document.querySelectorAll(".scope").forEach(scope => {
+  const options = [...scope.querySelectorAll("input[name=include]")];
+  const refresh = () => {
+    const full = options.filter(input => input.checked).length >= 3;
+    options.forEach(input => { input.disabled = full && !input.checked; });
+  };
+  scope.addEventListener("change", refresh);
+  window.addEventListener("pageshow", refresh);
+  refresh();
+});

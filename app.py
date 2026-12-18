@@ -1,4 +1,5 @@
 """AI Study Assistant: PDF summaries, flashcards and quizzes with local Ollama."""
+
 import json
 import logging
 import os
@@ -7,17 +8,20 @@ import secrets
 import uuid
 from pathlib import Path
 
+import library
+from rag.generator import DEFAULT_MODEL
+from flask import abort, flash, send_file
 import bleach
 import markdown
-import ollama
+import ollama as ollama
 from flask import Flask, render_template, request, session, redirect, url_for
 from markupsafe import Markup
-from PyPDF2 import PdfReader
-from PyPDF2.errors import PdfReadError
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 from werkzeug.exceptions import RequestEntityTooLarge
 
 ROOT = Path(__file__).resolve().parent
-UPLOADS = ROOT / "uploads"
+UPLOADS = Path(os.environ.get("STUDY_UPLOADS", ROOT / "uploads"))
 UPLOADS.mkdir(exist_ok=True)
 KEY_FILE = ROOT / ".flask_secret_key"
 if not KEY_FILE.exists():
@@ -30,8 +34,14 @@ if not KEY_FILE.exists():
 
 app = Flask(__name__)
 app.secret_key = KEY_FILE.read_text(encoding="utf-8").strip()
-app.config.update(MAX_CONTENT_LENGTH=20 * 1024 * 1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
-MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2:3b")
+app.config.update(
+    MAX_CONTENT_LENGTH=20 * 1024 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    SESSION_COOKIE_NAME="studyai",
+    TRUSTED_HOSTS=["localhost", "127.0.0.1", "[::1]"],
+)
+MODEL = os.environ.get("OLLAMA_MODEL", DEFAULT_MODEL)
 CHUNK_CHARS = 3400
 MAX_CARDS = 15
 log = logging.getLogger(__name__)
@@ -40,7 +50,30 @@ log = logging.getLogger(__name__)
 @app.template_filter("markdown")
 def markdown_filter(value):
     html = markdown.markdown(value or "", extensions=["extra", "sane_lists"])
-    return Markup(bleach.clean(html, tags=["p", "br", "h1", "h2", "h3", "h4", "strong", "em", "ul", "ol", "li", "blockquote", "code", "pre", "hr"], attributes={}, strip=True))
+    return Markup(
+        bleach.clean(
+            html,
+            tags=[
+                "p",
+                "br",
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+                "strong",
+                "em",
+                "ul",
+                "ol",
+                "li",
+                "blockquote",
+                "code",
+                "pre",
+                "hr",
+            ],
+            attributes={},
+            strip=True,
+        )
+    )
 
 
 def extract_pages(path):
@@ -78,66 +111,94 @@ def lecture_chunks(pages, max_chars=CHUNK_CHARS):
     return chunks
 
 
-def parse_result(raw):
-    try:
-        data = json.loads(raw)
-    except (ValueError, TypeError):
-        raise ValueError("Model did not return valid JSON")
-    if not isinstance(data, dict):
-        raise ValueError("Model returned wrong JSON structure")
-    summary = data.get("summary")
-    if not isinstance(summary, str) or len(summary.strip()) < 30:
-        raise ValueError("Model did not return a useful summary")
-    result = {"summary": summary.strip()}
-    for kind in ("flashcards", "quiz"):
-        items = data.get(kind, [])
-        if not isinstance(items, list):
-            items = []
-        valid = []
-        for item in items:
-            if isinstance(item, dict) and isinstance(item.get("question"), str) and isinstance(item.get("answer"), str):
-                question, answer = item["question"].strip(), item["answer"].strip()
-                if question and answer:
-                    valid.append({"question": question, "answer": answer})
-        result[kind] = valid[:4]
-    return result
-
-
-SYSTEM_PROMPT = """You are a precise university lecture study-note writer. The SOURCE may be German; ALL OUTPUT MUST BE IN ENGLISH, including every heading, question and answer. Keep code identifiers, proper names and original technical terms when needed. Do not invent material, algorithms, steps, or facts absent from SOURCE. Do not add unrelated topics. Preserve the order of the lecture. Summarize every distinct definition, mechanism, distinction, and numbered procedure supported by SOURCE, including exact steps when given. If diagrams are not described in extracted text, do not guess their contents. Write clear detailed Markdown study notes, not vague generalities. Also produce 2-3 substantive flashcards and 2-3 exam-style quiz questions with explanatory answers based only on SOURCE. Return ONLY a JSON object of exactly this shape: {"summary":"Markdown notes in English", "flashcards":[{"question":"English question", "answer":"English answer"}], "quiz":[{"question":"English question", "answer":"English answer"}]}. No other text."""
-
-
-def generate_chunk(source):
-    # A single request per chunk is the main speed optimization.
-    response = ollama.chat(
-        model=MODEL,
-        messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": "SOURCE LECTURE EXCERPT:\n" + source}],
-        format="json",
-        options={"temperature": 0, "num_ctx": 6144, "num_predict": 1800},
-    )
-    return parse_result(response.message.content)
-
-
 def evenly_select(items, limit=MAX_CARDS):
     if len(items) <= limit:
         return items
     return [items[round(i * (len(items) - 1) / (limit - 1))] for i in range(limit)]
 
 
-def generate_study_material(pages):
-    chunks = lecture_chunks(pages)
-    summaries, flashcards, quiz = [], [], []
-    for index, chunk in enumerate(chunks, 1):
-        print(f"Processing lecture section {index}/{len(chunks)}...", flush=True)
-        result = generate_chunk(chunk)
-        summaries.append(f"## Lecture section {index}\n\n{result['summary']}")
-        flashcards.extend(result["flashcards"])
-        quiz.extend(result["quiz"])
-    return "\n\n---\n\n".join(summaries), evenly_select(flashcards), evenly_select(quiz)
-
-
 @app.errorhandler(RequestEntityTooLarge)
 def too_large(_):
     return "PDF exceeds the 20 MB upload limit.", 413
+
+
+def catalogue():
+    return library.documents(UPLOADS, session.get("owner"))
+
+
+def activate(row):
+    session["document_id"] = row["id"]
+    session["document_name"] = row["name"]
+
+
+@app.context_processor
+def workspace():
+    return dict(
+        documents=catalogue(),
+        recent=library.recent(UPLOADS, session.get("owner"), session.get("document_id")),
+    )
+
+
+@app.before_request
+def check_context():
+    if request.method == "POST":
+        if request.headers.get("Origin") not in (None, request.host_url.rstrip("/")):
+            abort(403)
+        if request.endpoint in {"ask", "generate"} and request.form.get(
+            "active", session.get("document_id")
+        ) != session.get("document_id"):
+            abort(409, "The active document changed. Reopen this lecture before continuing.")
+
+
+@app.after_request
+def private(response):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+@app.post("/open/<doc>")
+def open_doc(doc):
+    row = next((r for r in catalogue() if r["id"] == doc), None)
+    if row is None:
+        abort(404)
+    activate(row)
+    return redirect(url_for("study"), 303)
+
+
+@app.get("/pdf/<doc>")
+def pdf(doc):
+    row = next((r for r in catalogue() if r["id"] == doc), None)
+    if row is None:
+        abort(404)
+    return send_file(UPLOADS / doc, mimetype="application/pdf", download_name=row["name"])
+
+
+@app.post("/delete/<doc>")
+def delete_doc(doc):
+    if not library.remove(UPLOADS, session.get("owner"), doc):
+        abort(404)
+    if session.get("document_id") == doc:
+        session.pop("document_id", None)
+        session.pop("document_name", None)
+    flash("Removed the PDF, cached vectors and related study history.")
+    return redirect(url_for("home"), 303)
+
+
+@app.get("/saved/<int:item>")
+def saved(item):
+    entry = library.recall(UPLOADS, session.get("owner"), item)
+    if not entry or session.get("document_id") not in json.loads(entry["documents"]):
+        abort(404)
+    data = json.loads(entry["payload"])
+    if entry["kind"] == "answer":
+        return render_template(
+            "answer.html", question=entry["title"], selected=json.loads(entry["documents"]), **data
+        )
+    return render_template(
+        "summary.html", document_name=session["document_name"], kind=entry["kind"], **data
+    )
 
 
 @app.route("/")
@@ -167,8 +228,14 @@ def upload():
     if not pages:
         path.unlink(missing_ok=True)
         return "This PDF has no extractable text. Scanned PDFs require OCR.", 400
-    session["document_id"] = path.name
-    session["document_name"] = uploaded.filename[:200]
+    session.permanent = True
+    owner = session.setdefault("owner", secrets.token_hex(24))
+    name = uploaded.filename.replace(chr(92), "/").split("/")[-1]
+    name = "".join(c for c in name if c.isprintable())[:196]
+    row, existing = library.register(UPLOADS, owner, path, name, len(pages))
+    activate(row)
+    if existing:
+        flash("Already in your library. Opened the saved copy.")
     return redirect(url_for("study"), code=303)
 
 
@@ -177,6 +244,8 @@ def current_document():
     if not re.fullmatch(r"[0-9a-f]{32}\.pdf", document_id):
         return None
     path = UPLOADS / document_id
+    if session.get("owner") and not any(r["id"] == document_id for r in catalogue()):
+        return None
     return path if path.is_file() else None
 
 
@@ -184,7 +253,9 @@ def current_document():
 def study():
     if current_document() is None:
         return redirect(url_for("home"))
-    return render_template("summary.html", document_name=session.get("document_name", "Lecture PDF"))
+    return render_template(
+        "summary.html", document_name=session.get("document_name", "Lecture PDF")
+    )
 
 
 @app.route("/generate", methods=["POST"])
@@ -197,19 +268,40 @@ def generate():
         return "Invalid study material type.", 400
     try:
         from study_material import generate_material, MaterialResult
+
         pages = extract_pages(path)
         result = generate_material(pages, kind, lecture_chunks, evenly_select, MODEL, report=True)
         material = result.material if isinstance(result, MaterialResult) else result
         failed = result.failed_sections if isinstance(result, MaterialResult) else []
     except Exception:
         log.exception("Study material generation failed")
-        return render_template("summary.html", document_name=session.get("document_name", "Lecture PDF"),
-                               error="Generation failed. Check Ollama and try again."), 503
-    return render_template("summary.html", document_name=session.get("document_name", "Lecture PDF"),
-                           kind=kind, material=material, error=(
-                               'Partial results: generation failed for lecture sections '
-                               + ', '.join(map(str, failed)) + '. Successful sections are shown below.'
-                               if failed else None))
+        return render_template(
+            "summary.html",
+            document_name=session.get("document_name", "Lecture PDF"),
+            error="Generation failed. Check Ollama and try again.",
+        ), 503
+    error = (
+        "Partial results: generation failed for lecture sections "
+        + ", ".join(map(str, failed))
+        + ". Successful sections are shown below."
+        if failed
+        else None
+    )
+    library.save(
+        UPLOADS,
+        session.get("owner"),
+        [path.name],
+        kind,
+        kind.title(),
+        dict(material=material, error=error),
+    )
+    return render_template(
+        "summary.html",
+        document_name=session.get("document_name", "Lecture PDF"),
+        kind=kind,
+        material=material,
+        error=error,
+    )
 
 
 @app.route("/ask", methods=["POST"])
@@ -217,8 +309,8 @@ def ask():
     document_id = session.get("document_id", "")
     if not re.fullmatch(r"[0-9a-f]{32}\.pdf", document_id):
         return "Please upload a PDF first.", 400
-    path = UPLOADS / document_id
-    if not path.is_file():
+    path = current_document()
+    if path is None:
         return "Your uploaded PDF is no longer available. Upload it again.", 400
     question = request.form.get("question", "").strip()[:1000]
     if not question:
@@ -226,19 +318,46 @@ def ask():
     mode = request.form.get("mode", "dense")
     if mode not in {"dense", "reranked"}:
         return "Invalid retrieval mode.", 400
+    selected = list(dict.fromkeys([document_id] + request.form.getlist("include")))
+    owned = {r["id"]: r["name"] for r in catalogue()}
+    if len(selected) > 4 or any(doc not in owned for doc in selected[1:]):
+        return "Choose at most three additional PDFs from your library.", 400
     try:
-        from rag.service import answer_document
-        result = answer_document(path, question, mode, extract_pages)
+        from rag.service import answer_document, answer_many
+
+        if len(selected) > 1:
+            result = answer_many(
+                [(UPLOADS / doc, owned[doc]) for doc in selected], question, mode, extract_pages
+            )
+        else:
+            result = answer_document(path, question, mode, extract_pages)
+            for source in result["sources"]:
+                source.update(
+                    document_id=document_id, document=session.get("document_name", "Lecture PDF")
+                )
     except (PdfReadError, ValueError, OSError, KeyError):
         log.exception("Unable to process document for RAG")
-        return render_template("answer.html", question=question, mode=mode,
-                               error="Unable to process the document. Please check the PDF and try again."), 503
+        return render_template(
+            "answer.html",
+            question=question,
+            mode=mode,
+            error="Unable to process the document. Please check the PDF and try again.",
+        ), 503
     except Exception:
         log.exception("Local RAG failed")
-        return render_template("answer.html", question=question, mode=mode,
-                               error="Local AI is unavailable. Check Ollama and the terminal, then try again."), 503
-    return render_template("answer.html", question=question, mode=mode, result=result)
+        return render_template(
+            "answer.html",
+            question=question,
+            mode=mode,
+            error="Local AI is unavailable. Check Ollama and the terminal, then try again.",
+        ), 503
+    library.save(
+        UPLOADS, session.get("owner"), selected, "answer", question, dict(mode=mode, result=result)
+    )
+    return render_template(
+        "answer.html", question=question, mode=mode, result=result, selected=selected
+    )
 
 
 if __name__ == "__main__":
-    app.run(debug=False)
+    app.run(debug=False, port=int(os.environ.get("STUDY_PORT", "5000")))

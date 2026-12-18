@@ -1,0 +1,118 @@
+{
+  "model": "llama3.2:3b",
+  "cases": [
+    {
+      "question": "How long is one audio packet in the lab?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 12.66,
+      "passed": false
+    },
+    {
+      "question": "What does TCP do when a segment is lost?",
+      "answer": "TCP retransmits lost segments.",
+      "citations": [
+        [
+          "Transport.pdf",
+          1
+        ]
+      ],
+      "seconds": 4.92,
+      "passed": true
+    },
+    {
+      "question": "Which hash does the archive receiver use?",
+      "answer": "SHA-256",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          1
+        ]
+      ],
+      "seconds": 2.48,
+      "passed": true
+    },
+    {
+      "question": "How many blocks does each archive contain?",
+      "answer": "Each archive contains 36 blocks.",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          1
+        ]
+      ],
+      "seconds": 2.26,
+      "passed": true
+    },
+    {
+      "question": "What is the name of the playback configuration?",
+      "answer": "Indigo",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          2
+        ]
+      ],
+      "seconds": 3.26,
+      "passed": true
+    },
+    {
+      "question": "What happens to packets that miss the playback deadline?",
+      "answer": "Packets that miss the playback deadline are discarded.",
+      "citations": [
+        [
+          "Transport.pdf",
+          2
+        ],
+        [
+          "Lab handbook.pdf",
+          2
+        ]
+      ],
+      "seconds": 3.66,
+      "passed": true
+    },
+    {
+      "question": "Which protocols do the audio app and archive client use respectively?",
+      "answer": "The archive client uses TCP, while the audio app uses UDP.",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          1
+        ],
+        [
+          "Lab handbook.pdf",
+          2
+        ]
+      ],
+      "seconds": 3.79,
+      "passed": false
+    },
+    {
+      "question": "Give both the audio packet duration and the playback buffer duration.",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 3.14,
+      "passed": false
+    },
+    {
+      "question": "What is the lab instructor's email address?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 4.13,
+      "passed": true
+    },
+    {
+      "question": "What is the price of the audio receiver?",
+      "answer": "The audio receiver buffers 72 milliseconds of sound before playback to smooth out variations in network delay. Packets arriving after their playback deadline are discarded.",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          2
+        ]
+      ],
+      "seconds": 3.45,
+      "passed": false
+    }
+  ]
+}

@@ -1,6 +1,8 @@
-# StudyAI — Local RAG Study Assistant
+# StudyAI v1.0 · Local RAG Study Assistant
 
-**Turn lecture PDFs into searchable knowledge and interactive study materials, entirely through local inference.**
+Ask questions across lectures, open the supporting PDF pages and practice with flashcards generated on your computer.
+
+[Watch the 28-second demo](docs/demo.mp4) · [Sample PDFs](examples) · [Release notes](docs/RELEASE.md) · [Test workflow](.github/workflows/test.yml)
 
 StudyAI is a Python/Flask application that combines multilingual retrieval-augmented generation (RAG) with a locally hosted language model. It was designed for studying German university lecture notes in English on consumer hardware, without a paid inference API.
 
@@ -8,6 +10,9 @@ StudyAI is a Python/Flask application that combines multilingual retrieval-augme
 
 ## Features
 
+- Browser-specific library with duplicate detection, document removal and the last 50 saved results.
+- Select an active lecture and up to three additional PDFs per question.
+- Reuse local embeddings after restarting the app.
 - PDF upload and text extraction, with validation and a 20 MB request limit.
 - Document question answering with inspectable PDF page references and source passages.
 - Multilingual semantic search using E5 embeddings and in-memory Qdrant.
@@ -29,8 +34,8 @@ flowchart TD
     G -->|Fast mode: top 5| I[Grounded prompt]
     G -->|Reranked mode: top 12| H[Multilingual cross-encoder]
     H -->|Top 5| I
-    I --> J[Ollama / Llama 3.2 3B]
-    J --> K[Answer and validated source IDs]
+    I --> J[Ollama / Qwen3 4B]
+    J --> K[Match evidence quotes to pages]
     K --> L[Answer with PDF page references]
     B --> M[Full-document study chunks]
     M --> N[Local LLM: focused JSON generation]
@@ -38,9 +43,28 @@ flowchart TD
     O --> P[Summary / Flashcards / Quiz]
 ```
 
-The retrieval index is built lazily when the first question is asked. A bounded cache retains up to two document indexes. Each index is isolated and uses cosine similarity over normalized embeddings. The optional reranker scores question–passage pairs before selecting the final context. Generated source IDs are checked against the retrieved passages; this validates reference membership, not factual entailment.
+The retrieval index is built lazily when the first question is asked. A bounded cache retains up to two document indexes. Each index is isolated and uses cosine similarity over normalized embeddings. The optional reranker scores question–passage pairs before selecting the final context. The app reserves one candidate per selected PDF, then fills the remaining slots by relevance. Ollama returns supporting quotations. Each quote must match a single retrieved document and page after case and whitespace normalization. Missing numbers or uppercase acronyms in the quoted evidence can block an answer. These checks cannot guarantee that a passage supports the model’s interpretation.
 
-Study material generation is a separate full-document workflow rather than top-k retrieval. Each section is processed independently, with one retry for recoverable failures and visible warnings when only partial results are available.
+Study material generation is a separate workflow over the full active PDF. Each section is processed independently, with one retry for recoverable failures and visible warnings when only partial results are available.
+
+## Answer evaluation
+
+The [ten-question check](evaluation/answers.py) uses the bundled English and German PDFs. Six questions require one page, two require both documents and two ask about facts missing from the notes.
+
+| Model | Single page | Both PDFs | Missing facts | Overall | Median time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Qwen3 4B](evaluation/answer-qwen.json) · default | 6/6 | 2/2 | 2/2 | 10/10 | 8.17 s |
+| [Llama 3.2 3B](evaluation/answer-results.json) | 5/6 | 0/2 | 1/2 | 6/10 | 4.35 s |
+
+Each row represents one local run including the first cold query. Llama declined three answerable questions and supplied a playback detail when asked for a price. Qwen's two missing-fact cases each took about 25 seconds. To try the faster model with an existing installation, run `OLLAMA_MODEL=llama3.2:3b python app.py`.
+
+The scorer checks expected answer fragments and required pages. It permits extra citations and cannot reliably detect reversed relationships or unrelated claims. For missing facts, the app must return its fallback with no sources. Rejected model output also produces that fallback. These synthetic questions were reused during development, so the scores cannot establish general accuracy. Earlier runs record the [baseline](evaluation/answer-baseline.json), [numbered IDs](evaluation/answer-ids.json) and [quote matching](evaluation/answer-quotes.json).
+
+Run from the repository root with Ollama active. Use a fresh output filename for each run.
+
+```bash
+STUDY_RESULTS=answer-run.json python -m evaluation.answers
+```
 
 ## Retrieval evaluation
 
@@ -68,11 +92,11 @@ python -m evaluation.benchmark --k 5 --candidates 12
 |---|---|
 | Application | Python 3.12, Flask, Jinja2 |
 | Frontend | HTML, CSS, JavaScript |
-| PDF extraction | PyPDF2 |
+| PDF extraction | pypdf |
 | Embeddings | `intfloat/multilingual-e5-small` |
 | Vector search | Qdrant Client, in-memory mode |
 | Reranker | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` |
-| Local inference | Ollama, `llama3.2:3b` |
+| Local inference | Ollama, `qwen3:4b` |
 | Output rendering | Markdown, Bleach |
 | Evaluation and testing | pytest, Recall, MRR, nDCG |
 
@@ -85,9 +109,8 @@ git clone https://github.com/DenisBallgjini/local-rag-study-assistant.git
 cd local-rag-study-assistant
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install flask PyPDF2 ollama markdown bleach
-python -m pip install -r requirements-rag.txt
-ollama pull llama3.2:3b
+python -m pip install -r requirements.txt
+ollama pull qwen3:4b
 ```
 
 Make sure Ollama is running (start the desktop app or run `ollama serve` in a separate terminal if needed). Then start StudyAI:
@@ -98,14 +121,30 @@ python app.py
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000), upload a text-based PDF, and choose a question or study material type. The first retrieval request can be slower because it loads the embedding model and constructs the index. The reranker loads only when needed.
 
-To use a different locally installed Ollama model, set `OLLAMA_MODEL` before starting Flask. The default and tested generation model is `llama3.2:3b`.
+To use a different locally installed Ollama model, set `OLLAMA_MODEL` before starting Flask. Version 1.0 uses `qwen3:4b` by default. Existing installations should pull this model or select their previous model explicitly.
 
 ![StudyAI PDF upload interface](docs/screenshots/upload.png)
+
+## Try a bilingual study session
+
+1. Upload [Lab handbook.pdf](examples/Lab%20handbook.pdf), then use **New PDF** to upload [Transport.pdf](examples/Transport.pdf).
+2. In **Search scope**, include the lab handbook. Ask “Which protocols do the audio app and archive client use respectively?”
+3. Check for UDP on Transport page 2 and TCP on Lab handbook page 1. Expand the sources to open the corresponding pages.
+4. Generate flashcards for the active lecture. Use **Saved work** to reopen an answer without running the model again.
+
+![Evidence and document links](docs/screenshots/evidence.png)
+
+## Storage and privacy
+
+Run a single local Flask process. The signed browser cookie selects your library. Keep the same host, browser profile and Flask secret. Clearing the cookie or leaving it inactive for 31 days can disconnect the library while files remain on disk. Existing uploads from earlier versions are left in place. Upload the original file again to register it in the new library.
+
+By default, PDFs, the SQLite catalogue, generated text and cached vectors live under the ignored `uploads/` directory. They are unencrypted. **Remove** deletes the selected PDF, its vector file and any saved work using that PDF, including shared answers. Keep your original lecture files separately. Do not expose this personal dashboard on a public network. Set `STUDY_UPLOADS` to an alternative storage directory or `STUDY_PORT` to change the port.
 
 ## Repository structure
 
 ```text
-ai-study-assistant/
+local-rag-study-assistant/
+├── library.py             # Browser-specific library and saved work
 ├── app.py                 # Flask routes, PDF extraction and rendering
 ├── study_material.py      # Focused generation, retries, partial results
 ├── rag/                   # Chunking, embeddings, retrieval, reranking, answers
@@ -121,10 +160,12 @@ ai-study-assistant/
 ## Testing
 
 ```bash
+python -m pip check
 python -m pytest -q
+node --check static/js/study.js
 ```
 
-Latest reported local run: **26 passed in 0.84 seconds**. Coverage includes document validation and isolation, retrieval orchestration, source handling, generation parsing, retries and partial results. Mock-based tests verify application behavior, not the factual accuracy of live model output.
+Local v1.0 checks passed **50 tests**. Coverage includes document validation and isolation, retrieval orchestration, source handling, generation parsing, retries and partial results. Mock-based tests verify application behavior, not the factual accuracy of live model output.
 
 ## Limitations
 
@@ -132,10 +173,12 @@ Latest reported local run: **26 passed in 0.84 seconds**. Coverage includes docu
 - Source references indicate retrieved evidence selected by the model; they are not a guarantee of factual correctness.
 - Scanned PDFs without extractable text are unsupported; OCR and diagram interpretation are not implemented.
 - Full-document generation can take several minutes, especially when retries are required.
-- Uploaded PDFs remain on local disk; vector indexes are in memory. This is a local single-user prototype, not a production multi-tenant service.
-- The benchmark is small and handcrafted. Retrieval scores do not measure end-to-end answer quality.
-- PyPDF2 currently emits a deprecation warning; migration to pypdf is outside the current scope.
+- In-memory Qdrant collections are reconstructed using saved vectors. Cold startup still loads the embedding model.
+- The evaluation uses small development examples. Measure performance on your own course materials.
+- The CI workflow runs automated tests without downloading model weights. Live answer evaluation needs Ollama and is run separately.
 
 ## Author
 
-Denis Ballgjini — Computer Engineering student exploring applied AI engineering, information retrieval and local LLM applications.
+**[Denis Ballgjini](https://github.com/DenisBallgjini)** · Computer Engineering Student
+
+I built StudyAI to study German lecture notes in English and check the answers against the original pages.

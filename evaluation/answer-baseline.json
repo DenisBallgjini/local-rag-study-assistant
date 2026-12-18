@@ -1,0 +1,99 @@
+{
+  "model": "llama3.2:3b",
+  "cases": [
+    {
+      "question": "How long is one audio packet in the lab?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 19.27,
+      "passed": false
+    },
+    {
+      "question": "What does TCP do when a segment is lost?",
+      "answer": "TCP retransmits lost segments.",
+      "citations": [
+        [
+          "Transport.pdf",
+          1
+        ]
+      ],
+      "seconds": 3.2,
+      "passed": true
+    },
+    {
+      "question": "Which hash does the archive receiver use?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 3.4,
+      "passed": false
+    },
+    {
+      "question": "How many blocks does each archive contain?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 5.35,
+      "passed": false
+    },
+    {
+      "question": "What is the name of the playback configuration?",
+      "answer": "Indigo",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          2
+        ]
+      ],
+      "seconds": 2.85,
+      "passed": true
+    },
+    {
+      "question": "What happens to packets that miss the playback deadline?",
+      "answer": "Discarded",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          2
+        ]
+      ],
+      "seconds": 3.18,
+      "passed": true
+    },
+    {
+      "question": "Which protocols do the audio app and archive client use respectively?",
+      "answer": "UDP, TCP",
+      "citations": [
+        [
+          "Transport.pdf",
+          2
+        ],
+        [
+          "Lab handbook.pdf",
+          1
+        ]
+      ],
+      "seconds": 3.28,
+      "passed": true
+    },
+    {
+      "question": "Give both the audio packet duration and the playback buffer duration.",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 2.74,
+      "passed": false
+    },
+    {
+      "question": "What is the lab instructor's email address?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 2.8,
+      "passed": true
+    },
+    {
+      "question": "What is the price of the audio receiver?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 2.95,
+      "passed": true
+    }
+  ]
+}

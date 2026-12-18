@@ -3,3 +3,8 @@ __pycache__/
 app.py.backup
 .flask_secret_key
 .venv/
+
+.pytest_cache/
+.ruff_cache/
+answer-run.json
+.DS_Store

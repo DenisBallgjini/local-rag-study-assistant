@@ -6,10 +6,11 @@
 <section class="panel" id="materials"><div class="section-title"><div><p class="eyebrow">02 / LEARN</p><h2>Study materials</h2></div></div><p>Generate only what you need. Full-document generation can take several minutes.</p>
 <div class="material-grid">
 {% for value, label, description in [('summary','Generate summary','Review the lecture in structured notes.'),('flashcards','Generate flashcards','Reveal answers and practice recall.'),('quiz','Generate practice quiz','Test your understanding.')] %}
-<form action="{{ url_for('generate') }}" method="POST" data-task="{{ value }}"><input type="hidden" name="kind" value="{{ value }}"><button class="material-button" type="submit"><span class="feature-icon">{{ loop.index }}</span><strong>{{ label }}</strong><span>{{ description }}</span><span class="material-arrow" aria-hidden="true">→</span></button></form>
+<form action="{{ url_for('generate') }}" method="POST" data-task="{{ value }}"><input type="hidden" name="active" value="{{ session.document_id }}"><input type="hidden" name="kind" value="{{ value }}"><button class="material-button" type="submit"><span class="feature-icon">{{ loop.index }}</span><strong>{{ label }}</strong><span>{{ description }}</span><span class="material-arrow" aria-hidden="true">→</span></button></form>
 {% endfor %}
 </div></section>
 {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
 {% if kind == "summary" %}<section class="panel result" id="result"><p class="eyebrow accent">STUDY NOTES</p><h2>Lecture Summary</h2><div class="prose">{{ material | markdown }}</div></section>
 {% elif kind in ("flashcards", "quiz") %}<section class="panel result" id="result"><p class="eyebrow accent">ACTIVE RECALL</p><h2>{{ "AI Flashcards" if kind == "flashcards" else "AI Practice Quiz" }}</h2><p>Select a question to reveal its answer.</p><div class="cards {% if kind == 'flashcards' %}flashcards{% endif %}">{% for item in material %}<details class="recall-card"><summary><span class="number">{{ loop.index }}</span><span>{{ item.question }}</span></summary><p>{{ item.answer }}</p></details>{% else %}<p>No questions generated.</p>{% endfor %}</div></section>{% endif %}
+{% include "_recent.html" %}
 {% endblock %}

@@ -17,12 +17,14 @@
 <a class="nav-link" href="{{ url_for('study') }}#materials">Study materials</a>
 <div class="document"><p class="eyebrow">ACTIVE DOCUMENT</p><strong>{{ session.get('document_name', 'Lecture PDF') }}</strong><span>PDF workspace</span></div>
 {% endif %}
-<a class="new-document" href="{{ url_for('home') }}">+ New PDF</a>
+{% if documents %}<a class="nav-link" href="{{ url_for('home') }}#library">My library · {{ documents|length }}</a>{% endif %}
+{% if recent %}<a class="nav-link" href="{{ url_for('study') }}#history">Saved work</a>{% endif %}
+<a class="new-document" href="{{ url_for('home') }}#upload">+ New PDF</a>
 <div class="side-footer"><span class="status-dot"></span> Local AI workspace</div>
 </aside>
 <main class="main">
-<header class="topbar"><span>Study workspace</span><span class="pill">Local · RAG</span></header>
-<div class="content">{% block content %}{% endblock %}</div>
+<header class="topbar"><span>Study workspace</span><span class="pill">Local · v1.0</span></header>
+<div class="content">{% for notice in get_flashed_messages() %}<p role="status" class="notice">{{ notice }}</p>{% endfor %}{% block content %}{% endblock %}</div>
 <footer>StudyAI · AI-generated material may contain errors. Check your sources.</footer>
 </main>
 </div>

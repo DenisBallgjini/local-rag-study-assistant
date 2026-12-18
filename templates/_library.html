@@ -1,0 +1,15 @@
+{% if documents %}
+<section class="panel library" id="library">
+  <div class="section-title"><h2>My library</h2><span class="pill">{{ documents|length }} PDF{% if documents|length != 1 %}s{% endif %}</span></div>
+  <p>Saved on this computer for this browser profile.</p>
+  {% for doc in documents %}
+  <div class="book">
+    <span class="file-tag">PDF</span>
+    <div class="book-title"><strong>{{ doc.name }}</strong>
+    <p class="small">{{ doc.pages }} text page{{ 's' if doc.pages != 1 }} · {{ (doc.size / 1024)|round(1) }} KB</p></div>
+    <form action="{{ url_for('open_doc',doc=doc.id) }}" method="post"><button class="soft">Study →</button></form>
+    <form action="{{ url_for('delete_doc',doc=doc.id) }}" method="post" data-remove="{{ doc.name }}"><button class="soft remove" aria-label="Remove {{ doc.name }}">Remove</button></form>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}

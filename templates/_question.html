@@ -1,4 +1,13 @@
 <form class="composer" action="{{ url_for('ask') }}" method="POST" data-task="answer">
+<input type="hidden" name="active" value="{{ session.document_id }}">
+{% if documents|length > 1 %}
+<fieldset class="scope"><legend>Search scope · select up to 3 more PDFs</legend>
+<label><input type="checkbox" checked disabled> {{ session.document_name }}</label>
+{% for doc in documents if doc.id != session.document_id %}
+<label><input type="checkbox" name="include" value="{{ doc.id }}" {% if doc.id in selected|default([]) %}checked{% endif %}> {{ doc.name }}</label>
+{% endfor %}
+</fieldset>
+{% endif %}
 <label class="sr-only" for="question">Question about your PDF</label>
 <textarea id="question" name="question" maxlength="1000" rows="3" placeholder="Ask a question about your lecture..." required></textarea>
 <div class="composer-bottom"><label for="mode">Retrieval mode</label><select id="mode" name="mode">

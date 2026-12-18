@@ -1,0 +1,123 @@
+{
+  "model": "qwen3:4b",
+  "cases": [
+    {
+      "question": "How long is one audio packet in the lab?",
+      "answer": "24 milliseconds",
+      "citations": [
+        [
+          "Transport.pdf",
+          2
+        ]
+      ],
+      "seconds": 23.59,
+      "passed": true
+    },
+    {
+      "question": "What does TCP do when a segment is lost?",
+      "answer": "Retransmits lost segments",
+      "citations": [
+        [
+          "Transport.pdf",
+          1
+        ]
+      ],
+      "seconds": 5.66,
+      "passed": true
+    },
+    {
+      "question": "Which hash does the archive receiver use?",
+      "answer": "SHA-256",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          1
+        ]
+      ],
+      "seconds": 6.2,
+      "passed": true
+    },
+    {
+      "question": "How many blocks does each archive contain?",
+      "answer": "36",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          1
+        ]
+      ],
+      "seconds": 4.05,
+      "passed": true
+    },
+    {
+      "question": "What is the name of the playback configuration?",
+      "answer": "Indigo",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          2
+        ]
+      ],
+      "seconds": 6.74,
+      "passed": true
+    },
+    {
+      "question": "What happens to packets that miss the playback deadline?",
+      "answer": "They are discarded.",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          2
+        ]
+      ],
+      "seconds": 3.37,
+      "passed": true
+    },
+    {
+      "question": "Which protocols do the audio app and archive client use respectively?",
+      "answer": "UDP and TCP",
+      "citations": [
+        [
+          "Transport.pdf",
+          2
+        ],
+        [
+          "Lab handbook.pdf",
+          1
+        ]
+      ],
+      "seconds": 11.91,
+      "passed": true
+    },
+    {
+      "question": "Give both the audio packet duration and the playback buffer duration.",
+      "answer": "24 milliseconds and 72 milliseconds",
+      "citations": [
+        [
+          "Lab handbook.pdf",
+          2
+        ],
+        [
+          "Transport.pdf",
+          2
+        ]
+      ],
+      "seconds": 9.6,
+      "passed": true
+    },
+    {
+      "question": "What is the lab instructor's email address?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 25.64,
+      "passed": true
+    },
+    {
+      "question": "What is the price of the audio receiver?",
+      "answer": "I couldn't find enough information in the uploaded notes.",
+      "citations": [],
+      "seconds": 24.36,
+      "passed": true
+    }
+  ]
+}

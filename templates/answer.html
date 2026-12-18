@@ -6,8 +6,9 @@
 <div class="message user"><p class="eyebrow">YOU</p><p>{{ question }}</p></div>
 {% if error %}<div class="error" role="alert">{{ error }}</div>{% else %}
 <div class="message ai"><p class="eyebrow accent">STUDYAI · AI ANSWER</p><div class="prose">{{ result.answer | markdown }}</div></div>
-<div class="sources"><h3>Source passages</h3>{% for source in result.sources %}<details class="recall-card"><summary><span class="number">↗</span><span>PDF page {{ source.page }}</span></summary><p>{{ source.text }}</p></details>{% else %}<p>No supporting passage identified.</p>{% endfor %}</div>{% endif %}
+<div class="sources"><h3>Source passages</h3>{% for source in result.sources %}<details class="recall-card"><summary><span class="number">↗</span><span>{{ source.document }} · PDF page {{ source.page }}</span></summary><p>{{ source.text }}</p>{% if source.document_id %}<a class="pdf-link" target="_blank" rel="noopener" href="{{ url_for('pdf',doc=source.document_id) }}#page={{ source.page }}">Open page {{ source.page }} in PDF ↗</a>{% endif %}</details>{% else %}<p>No supporting passage identified.</p>{% endfor %}</div>{% endif %}
 <h2 class="follow-up">Ask another question</h2>{% include "_question.html" %}
 </section>
 <a class="back-link" href="{{ url_for('study') }}">← Back to study materials</a>
+{% include "_recent.html" %}
 {% endblock %}
